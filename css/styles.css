@@ -1315,3 +1315,16 @@ body.cm-hl .trav-tags[data-new] { outline-offset: 2px; }
 .coach::before { content: ''; position: absolute; left: 22px; width: 12px; height: 12px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
 .coach.up::before { top: -6px; } .coach.dn::before { bottom: -6px; } .coach.rt::before { left: auto; right: 34px; }
 .coach .btn { color: var(--accent-soft); white-space: nowrap; min-height: 44px; font-weight: 700; }
+cafe-directory { display:grid; gap:1rem; margin:1.2rem 0 2rem }
+.cat-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem }
+.cat-filters label,.cat-query { display:grid; gap:.35rem; font-weight:600 }
+.cat-filters select,.cat-query input { width:100%; min-width:0; min-height:46px; padding:.6rem .75rem; border:1px solid var(--line-strong); border-radius:12px; background:var(--surface); color:var(--ink); font:inherit }
+.cat-list { display:grid; gap:.6rem }
+.cat-list details { padding:.85rem 1rem; background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow-wrap:anywhere }
+.cat-list summary { cursor:pointer }
+.cat-list small { display:block; color:var(--muted) }
+.cat-list dl { display:grid; grid-template-columns:minmax(6rem,1fr) 2fr; gap:.55rem .8rem; margin-top:.85rem; border-top:1px solid var(--line); padding-top:.85rem; font-size:.9rem }
+.cat-list dt { color:var(--muted) }
+.cat-list dd { margin:0 }
+cafe-directory [hidden] { display:none }
+@media(max-width:380px){.cat-filters{grid-template-columns:1fr}}

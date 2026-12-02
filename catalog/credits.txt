@@ -1,0 +1,22 @@
+ฐานข้อมูลร้านคาเฟ่และร้านเครื่องดื่มประเทศไทย • ตรวจแหล่งข้อมูล 28 พฤศจิกายน 2569
+
+เปิด Thailand-Cafe-Master.csv ด้วย UTF-8 แล้วกรองข้อมูลด้วยจังหวัด อำเภอ/เขต หรือประเภท ดูเกณฑ์สถานะและรายงานพื้นที่ใน Thailand-Cafe-Coverage.xlsx
+
+© OpenStreetMap contributors. ส่วนข้อมูลที่มาจาก OpenStreetMap อยู่ภายใต้ Open Database License 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+ดาวน์โหลดข้อมูลผ่าน Geofabrik และใช้ HOT/HDX เพื่อช่วยเทียบพื้นที่ https://download.geofabrik.de/asia/thailand.html
+
+Overture Maps Foundation — Places รุ่น 2026-11-18.0
+ข้อมูลจาก Meta, Microsoft, AllThePlaces, Foursquare และ Overture ระบุผู้จัดทำ สัญญาอนุญาต และ GERS ID ในระเบียนที่เกี่ยวข้อง เก็บที่มาเหล่านี้เมื่อนำข้อมูลไปใช้ต่อ
+https://docs.overturemaps.org/guides/places/
+https://docs.overturemaps.org/attribution/
+CDLA Permissive 2.0 https://cdla.dev/permissive-2-0/
+Apache License 2.0 https://www.apache.org/licenses/LICENSE-2.0
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+เขตพื้นที่และชื่อภาษาไทย — OpenGISData-Thailand และ GeoThai
+https://github.com/chingchai/OpenGISData-Thailand
+https://github.com/GeoThai/data
+
+รายละเอียดบริการ ราคา รีวิว และประกาศสถานะอ้างถึงหน้าร้าน Wongnai หน่วยงานท่องเที่ยว โพสต์สาธารณะและแหล่งข่าวตามลิงก์ในแต่ละระเบียน การมีชื่อร้านในฐานข้อมูลบ่งชี้ว่าพบร่องรอยร้านในแหล่งข้างต้น ตรวจวันที่และหลักฐานสถานะก่อนเดินทาง
