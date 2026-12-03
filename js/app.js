@@ -293,7 +293,7 @@
       '<header class="hero-top ambient"><div class="topbar between"><span class="brand">' + I('coffee', 20) + 'Café Mood</span>' + weatherChip() + '</div>' +
       '<h1 class="display sm">' + greeting() + (st.name ? ', ' + esc(st.name) : '') + '.</h1>' +
       '<p class="lead sm">' + I(W.ctx.icon, 18, 'inl') + ' ' + esc(W.ctx.label) + (W.ctx.temp != null ? ' · ' + W.ctx.temp + '°C' : '') + '</p>' +
-      '<a class="search fake" href="#/search">' + I('search', 20) + '<span>ค้นหาร้าน ย่าน เมนู</span></a></header>' +
+      '<a class="search fake" href="#/catalog">' + I('search', 20) + '<span>ค้นหาคาเฟ่ทั่วไทย</span></a><a class="small" href="#/search">ค้นหาร้านตาม Mood และเมนู</a></header>' +
       '<section id="homeMain" class="pad rise">' + CM.dev.newsHtml() + '<h2 class="sec-title first">Your mood today?</h2>' +
       '<div class="mood-grid compact" role="group" aria-label="เลือก Mood ของวันนี้ (สูงสุด 3 อย่าง)">' + tiles + '</div>' +
       '<details class="tell"' + (draftText ? ' open' : '') + '><summary>' + I('sparkles', 18) + 'หรือเล่าให้ฟังเป็นประโยค</summary>' +
@@ -363,7 +363,7 @@
       '<header class="hero-top ambient compact"><div class="searchrow">' + backBtn('#/home') +
       '<div class="search">' + I('search', 20) + '<input id="cafeSearch" type="search" enterkeyhint="search" autocomplete="off" aria-label="ค้นหาคาเฟ่" placeholder="ค้นหาร้าน" value="' + esc(searchQ) + '"></div>' +
       '<button class="iconbtn fbtn' + (n ? ' on' : '') + '" data-act="open-filter" aria-label="ตัวกรองเขต' + (n ? ' (' + n + ')' : '') + '">' + I('sliders', 22) + (n ? '<i class="fcount">' + n + '</i>' : '') + '</button></div></header>' +
-      '<section id="searchOut" class="pad" aria-live="polite">' + searchHtml(searchQ) + '</section>' };
+      '<section class="pad"><a class="btn ghost" href="#/catalog">ค้นหาคาเฟ่ทั่วไทยตามพื้นที่</a></section><section id="searchOut" class="pad" aria-live="polite">' + searchHtml(searchQ) + '</section>' };
   }
 
   function vLens(id) {
@@ -944,7 +944,7 @@
   function applyAmbient() { document.documentElement.dataset.ambient = W.ctx.ambient; }
 
   // Open without a customer account: the landing + auth pages, and the owner / developer consoles (they have their own login)
-  const BROWSE = ['home', 'results', 'cafe', 'discover', 'search', 'map', 'lens', 'hidden', 'drink', 'intro', 'quiz', 'persona'];
+  const BROWSE = ['home', 'results', 'cafe', 'discover', 'search', 'catalog', 'map', 'lens', 'hidden', 'drink', 'intro', 'quiz', 'persona'];
   const PUBLIC = ['welcome', 'login', 'signup', 'studio', 'dev'];
   // Pages that recommend cafés need at least one café (the developer may have removed the samples before adding real ones)
   const NEEDS_CAFES = ['home', 'discover', 'results', 'lens', 'hidden', 'drink', 'search', 'persona'];   // (the map still opens with no cafés)
@@ -960,6 +960,7 @@
       clearTimeout(render.sk); render.sk = setTimeout(() => { skelDone = true; render(keepScroll); skelDone = false; }, 1400); return;
     }
     const bad = CM.ux.guard(r.name);
+    if (!D.CAFES.length && ['home','search'].includes(r.name)) r.name = 'catalog';
     if (bad) v = bad;
     else if (!D.CAFES.length && NEEDS_CAFES.includes(r.name)) { v = vEmpty(); r.name = 'home'; r.empty = true; }
     else try { switch (r.name) {
@@ -973,6 +974,10 @@
       case 'contact': v = vContact(); break;
       case 'results': v = vResults(); break;
       case 'search': v = vSearch(); break;
+      case 'catalog':
+        v = { nav: true, html: '<header class="hero-top ambient compact">' + backBtn('#/home') + '<h1 class="display sm">คาเฟ่ทั่วไทย</h1></header><section class="pad"><cafe-directory>กำลังโหลด…</cafe-directory><p class="small muted">ข้อมูล ณ 28 พ.ย. 2569 · <a href="catalog/credits.txt" target="_blank" rel="noopener">แหล่งข้อมูลและสิทธิ์การใช้</a></p></section>',
+          mount: () => import('./catalog.js').catch(() => { const root = document.querySelector('cafe-directory'); if (root) root.textContent = 'โหลดหน้าค้นหาไม่สำเร็จ กรุณารีเฟรชหน้า'; }) };
+        break;
       case 'cafe': v = vCafe(r.arg); break;
       case 'discover': v = vDiscover(); break;
       case 'lens': v = vLens(r.arg); break;
