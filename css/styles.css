@@ -1320,28 +1320,26 @@ cafe-directory { display:grid; gap:1rem; margin:1.2rem 0 2rem }
 .cat-filters label,.cat-query { display:grid; gap:.35rem; font-weight:600 }
 .cat-filters select,.cat-query input { width:100%; min-width:0; min-height:46px; padding:.6rem .75rem; border:1px solid var(--line-strong); border-radius:12px; background:var(--surface); color:var(--ink); font:inherit }
 .cat-list { display:grid; gap:.6rem }
-.cat-list details { background:var(--surface); border:1px solid var(--line); overflow-wrap:anywhere; padding:10px 12px; border-radius:18px; box-shadow:var(--shadow); min-width:0 }
-.cat-list small { display:block; color:var(--muted) }
-.cat-list dl { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); margin-bottom:0; gap:.55rem .8rem; margin-top:.85rem; border-top:1px solid var(--line); padding-top:.85rem; font-size:.9rem }
-.cat-list dt { color:var(--muted) }
-.cat-list dd { margin:0 }
 cafe-directory [hidden] { display:none }
 @media(max-width:380px){cafe-directory:not([discover]) .cat-filters{grid-template-columns:1fr}}
 .seg a { min-height:44px; display:flex; align-items:center; justify-content:center; text-decoration:none; font-weight:700; color:var(--ink-2); border-radius:12px }
 .seg a[aria-current] { background:var(--surface); color:var(--accent); box-shadow:var(--shadow) }
 cafe-directory[discover] { margin:0 }
-.cat-list summary { cursor:pointer; display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:12px; list-style:none }
-.cat-list summary::-webkit-details-marker { display:none }
-.cat-list summary::after { content:""; width:9px; height:9px; border:solid var(--accent); border-width:0 2px 2px 0; transform:rotate(45deg); margin-right:4px }
-.cat-list details[open] > summary::after { transform:rotate(225deg) }
-.cat-list .cat-source { margin-top:10px; padding:0; border:0; box-shadow:none }
-.cat-source summary { grid-template-columns:1fr auto; min-height:44px; font-size:14px; color:var(--ink-2) }
-.cat-source dl { margin-top:0 }
-.cat-list .thumb { position:relative }
-.cat-list .drink-art { position:absolute; height:80%; left:50%; top:10%; transform:translateX(-50%); color:white }
-.cat-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px }
-.cat-actions:empty { display:none }
-.cat-list dd a { color:var(--accent) }
+.cat-gauge { display:grid; justify-items:center; gap:3px; align-self:center; grid-row:1; grid-column:3 }
+.cat-gauge small { font-size:12px; color:var(--muted); font-weight:600 }
+.cat-gauge .ring { grid-column:auto }
+.cat-row { scroll-margin-block:95px }
+.cat-profile,.cat-editor { overflow-wrap:anywhere }
+.cat-profile .fac li { grid-template-columns:minmax(0,1fr) minmax(0,1.35fr); font-size:14px }
+.cat-profile .fac li span { text-align:right; color:var(--ink-2) }
+.cat-profile .cat-missing { grid-column:2/-1; text-align:right }
+.cat-links { display:flex; flex-wrap:wrap; column-gap:16px }
+.cat-links a,.cat-editor summary,.cat-profile summary { display:flex; align-items:center; min-height:44px; font-weight:600; color:var(--accent); cursor:pointer }
+.cat-editor summary::after { content:"+"; margin-left:auto }
+.cat-editor details[open] summary::after { content:"−" }
+.cat-editor .cat-query { margin:12px 0; font-size:14px }
+.cat-editor input { font-weight:400; font-size:16px }
+.cat-editor details { min-width:0 }
 #catalogArea .cat-filters { font-size:14px; gap:8px }
 .cat-marker { display:grid; place-items:center; border-radius:50%; border:2px solid var(--surface); background:var(--leaf); color:var(--surface); font:700 14px var(--font-body); box-shadow:var(--shadow) }
 .cat-marker:has(svg) { background:var(--accent); color:var(--accent-ink) }

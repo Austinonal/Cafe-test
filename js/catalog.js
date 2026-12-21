@@ -30,18 +30,6 @@ export async function readDistrict(url, [offset, size, count], signal) {
   return data;
 }
 
-function link(value, label) {
-  try {
-    const url = new URL(value);
-    if (!['https:', 'http:'].includes(url.protocol)) return el('span', value);
-    const a = el('a', label || url.hostname);
-    a.href = url.href;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    return a;
-  } catch { return el('span', value); }
-}
-
 export function areaFilters(root, index, change, initial = {}) {
   root.innerHTML = '<div class="cat-filters"><label>จังหวัด<select name="province"><option value="">ทุกจังหวัด</option></select></label><label>อำเภอ / เขต<select name="district"><option value="">ทุกอำเภอ / เขต</option></select></label></div>';
   const p = root.querySelector('[name=province]'), d = root.querySelector('[name=district]');
@@ -61,63 +49,46 @@ export function areaFilters(root, index, change, initial = {}) {
   d.onchange = () => change(p.value, d.value);
 }
 
-const types = {coffee_shop:'ร้านกาแฟ',cafe:'คาเฟ่',bubble_tea_shop:'ร้านชาไข่มุก',coffee_roastery:'โรงคั่วกาแฟ',restaurant:'ร้านอาหาร',bakery:'เบเกอรี',coffee:'ร้านกาแฟ'};
-const covers = [
-  ['nature','#1F3B2D','#6F9A72'], ['coffee','#6B362B','#DC9556'],
-  ['bright','#B4561F','#F0B66B'], ['urban','#26323D','#8FA3B3'],
-  ['creative','#532952','#C95F83'], ['cozy','#6B4A2E','#C8A27A'],
-  ['social','#2C6A76','#8BC9BB'], ['dark','#2A1240','#926DB5']
-];
+const {types,profile,card} = CM.catalog;
+const recent = new Map();
+export function cafeCard(row, edit = false) {
+  if (recent.size >= 120) recent.delete(recent.keys().next().value);
+  recent.set(row[0],row);
+  const template = document.createElement('template');
+  template.innerHTML = card(profile(row),edit);
+  return template.content.firstElementChild;
+}
 
-export function cafeCard(r, onMap = false) {
-  const card = el('details'), summary = el('summary');
-  const thumb = el('span'), body = el('span');
-  const [motif, ...palette] = covers[+r[0] % covers.length];
-  const iced = r[9] === 'bubble_tea_shop' || +r[0] % 3 === 0;
-  thumb.className = 'thumb';
-  thumb.innerHTML = CM.art.coverArt({palette, attr:{[motif]:1}}) +
-    CM.art.drinkArt({temp:iced ? 'iced' : 'hot', colors:iced ? ['#F7D299','#8F4933'] : ['#B77643','#44251C']});
-  body.className = 'rc-body';
-  body.append(el('strong',r[2]), el('small',[r[5],r[4],r[3]].filter(Boolean).join(' · ')),
-    el('small',[types[r[9]] || r[9],r[34]].filter(Boolean).join(' · ')));
-  summary.append(thumb,body);
-  card.append(summary);
-  card.addEventListener('toggle', () => {
-    if (!card.open || card.querySelector('dl')) return;
-    const actions = el('div');
-    actions.className = 'cat-actions';
-    if (!onMap && r[7] && r[8]) {
-      const pin = el('a','ดูบน Map');
-      pin.className = 'btn primary sm';
-      pin.href = '#/map/' + r[0];
-      actions.append(pin);
+async function lookup(id) {
+  if (recent.has(id)) return recent.get(id);
+  const index = await directory();
+  let offset = Number(id)-1;
+  for (const p of Object.values(index.provinces)) {
+    for (const info of Object.values(p.districts)) {
+      if (offset < info[2]) {
+        const row = (await readDistrict(new URL(p.file,base),info))[offset];
+        if (row?.[0] === id) return row;
+        throw Error('catalog id');
+      }
+      offset -= info[2];
     }
-    if (r[19]) {
-      const maps = link(r[19],'Google Maps');
-      maps.className = 'btn ghost sm';
-      actions.append(maps);
-    }
-    const details = el('dl'), source = el('dl');
-    for (const [i,v] of Object.entries(r)) {
-      if (+i < 6 || +i === 9 || +i === 19) continue;
-      const dl = (+i >= 32 && +i !== 34 && +i !== 35) || +i === 7 || +i === 8 ? source : details;
-      dl.append(el('dt',manifest.fields[i]));
-      const dd = el('dd');
-      if (/^https?:\/\//i.test(v)) {
-        for (const u of v.split(' | ')) dd.append(link(u),' ');
-      } else dd.textContent = v;
-      dl.append(dd);
-    }
-    const more = el('details');
-    more.className = 'cat-source';
-    more.append(el('summary',r[7] ? 'พิกัดและแหล่งข้อมูล' : 'แหล่งข้อมูล'),source);
-    card.append(actions,details,more);
-  });
-  return card;
+  }
+}
+
+export async function openProfile(root,id,edit) {
+  const row = await lookup(id);
+  if (!root.isConnected) return;
+  if (!row) { root.textContent = 'ไม่พบร้านนี้'; return; }
+  const cafe = profile(row);
+  document.title = cafe.name + ' · Café Mood';
+  if (edit) return CM.catalog.editor(cafe,root);
+  CM.catalog.current = cafe;
+  root.innerHTML = CM.catalog.detail(cafe);
 }
 
 const discoverArea = {};
 const homeArea = {};
+const adminArea = {};
 class CafeDirectory extends HTMLElement {
   connectedCallback() {
     this.discover = this.hasAttribute('discover');
@@ -126,8 +97,13 @@ class CafeDirectory extends HTMLElement {
     this.message = this.querySelector('[role=status]');
     this.list = this.querySelector('.cat-list');
     this.button = this.querySelector('button');
-    this.area = this.discover ? discoverArea : homeArea;
+    this.edit = this.hasAttribute('edit') && CM.dev.isDev();
+    this.area = this.edit ? adminArea : this.discover ? discoverArea : homeArea;
     this.q.oninput = () => { this.area.query = this.q.value; this.filter(); };
+    this.list.onclick = e => {
+      const a = e.target.closest('a');
+      if (a) this.area.selected = a.hash.split('-').pop();
+    };
     this.start();
   }
   disconnectedCallback() { this.request?.abort(); }
@@ -149,7 +125,7 @@ class CafeDirectory extends HTMLElement {
       if (!this.isConnected) return;
       const area = this.area;
       const select = (province, district) => {
-        Object.assign(area, {province, district, query:''});
+        Object.assign(area, {province, district, query:'', samples:null, selected:null});
         this.selectDistrict(province, district);
       };
       areaFilters(this.querySelector('.cat-area'), this.index, select, area);
@@ -179,16 +155,17 @@ class CafeDirectory extends HTMLElement {
           .flatMap(p => Object.values(p.districts).map(info => [p, info]));
         const total = areas.reduce((n, [,info]) => n + info[2], 0);
         const pick = list => list.splice(Math.floor(Math.random() * list.length), 1)[0];
-        const samples = await Promise.all(Array.from({length:Math.min(3, areas.length)}, async () => {
+        const samples = this.area.samples || await Promise.all(Array.from({length:Math.min(3, areas.length)}, async () => {
           const rows = await read(...pick(areas));
           return [pick(rows), pick(rows)].filter(Boolean);
         }));
         if (request.signal.aborted) return;
+        this.area.samples = samples;
         for (const row of samples.flat()) this.list.append(cafeCard(row));
         this.message.textContent = 'สุ่มจาก ' + format(total) + ' ร้าน · เลือกอำเภอเพื่อค้นหา';
         this.button.textContent = 'สุ่มร้านใหม่';
         this.button.hidden = false;
-        this.button.onclick = () => this.selectDistrict(province, '');
+        this.button.onclick = () => { this.area.samples = null; this.selectDistrict(province, ''); };
         return;
       }
       const rows = await read(region, region.districts[district]);
@@ -206,10 +183,19 @@ class CafeDirectory extends HTMLElement {
     this.shown = 0;
     this.list.replaceChildren();
     this.more();
+    if (this.area.selected) {
+      const id = this.area.selected;
+      this.area.selected = null;
+      const i = this.matches.findIndex(r => r[0] === id);
+      if (i >= 0) {
+        while (this.shown <= i) this.more();
+        this.list.children[i].scrollIntoView({block:'center'});
+      }
+    }
   }
   more() {
     for (const r of this.matches.slice(this.shown, this.shown + 30)) {
-      this.list.append(cafeCard(r));
+      this.list.append(cafeCard(r,this.edit));
       this.shown++;
     }
     this.message.textContent = this.matches.length ? 'แสดง ' + format(this.shown) + ' จาก ' + format(this.matches.length) + ' ร้าน' : 'ไม่พบร้านที่ตรงกับคำค้นในอำเภอนี้';

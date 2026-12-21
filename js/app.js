@@ -462,7 +462,7 @@
     import('./catalog-map.js').then(module => {
       if (owner === map) return module.mount(owner, parseRoute().arg);
     }).catch(() => {
-      if (owner === map) count.innerHTML = 'โหลดพิกัดไม่สำเร็จ <button class="btn ghost" data-act="retry-map">ลองอีกครั้ง</button>';
+      if (owner === map) count.innerHTML = 'โหลดพิกัดไม่สำเร็จ <button class="btn ghost" data-act="retry-catalog">ลองอีกครั้ง</button>';
     });
   }
 
@@ -583,7 +583,22 @@
     return '<div class="meter"><span class="ml">' + esc(label) + '</span><span class="bar" aria-hidden="true"><i style="width:' + v * 10 + '%"></i></span><span class="mv">' + v + '/10</span></div>';
   }
 
+  function cafeCover(c, fallback) {
+    return '<div class="cafe-cover">' + A.coverArt(c) + '<div class="cc-top">' + backBtn(fallback) + '<button class="iconbtn heartbtn' + (isFav(c.id) ? ' on' : '') + '" data-act="fav-cafe" data-id="' + c.id + '" aria-pressed="' + isFav(c.id) + '" aria-label="' + (isFav(c.id) ? 'นำออกจากรายการโปรด' : 'เพิ่มในรายการโปรด') + '">' + I('heart', 22) + '</button></div></div>';
+  }
+
+  function catalogView(id, edit = false) {
+    return { nav:edit, html:'<div id="catPage" aria-live="polite">กำลังโหลดข้อมูลร้าน…</div>', mount:() => {
+      const root = $('#catPage');
+      import('./catalog.js').then(m => m.openProfile(root,id,edit)).catch(() => {
+        if (root.isConnected) root.innerHTML = '<div class="pad">โหลดหน้าร้านไม่สำเร็จ<button class="btn ghost" data-act="retry-catalog">ลองอีกครั้ง</button></div>';
+      });
+    }};
+  }
+  CM.catalogUI = {ring,esc,backBtn,cover:cafeCover,meter,catalogView,loadDirectory};
+
   function vCafe(id) {
+    if (/^th-[1-9]\d*$/.test(id)) return catalogView(id.slice(3));
     const c = D.CAFE_BY_ID[id];
     if (!c) return CM.ux.notFound('ร้านนี้');
     const ses = session();
@@ -603,7 +618,7 @@
     const mt = ['quiet', 'cozy', 'bright', 'social', 'work', 'photo'].map((d) => meter(D.DIM_TH[d], c.attr[d])).join('');
     const h = s.hidden;
     return { nav: false, html:
-      '<div class="cafe-cover">' + A.coverArt(c) + '<div class="cc-top">' + backBtn('#/home') + '<button class="iconbtn heartbtn' + (isFav(c.id) ? ' on' : '') + '" data-act="fav-cafe" data-id="' + c.id + '" aria-pressed="' + isFav(c.id) + '" aria-label="' + (isFav(c.id) ? 'นำออกจากรายการโปรด' : 'เพิ่มในรายการโปรด') + '">' + I('heart', 22) + '</button></div></div>' +
+      cafeCover(c, '#/home') +
       '<section class="pad cafe rise">' +
       '<div class="cafe-head"><div>' + (A.logoArt(c) ? '<span class="cafe-logo">' + A.logoArt(c) + '</span>' : '') + '<h1 class="cafe-name">' + esc(c.name) + '</h1>' +
       '<p class="meta">' + I('pin', 14) + esc(c.area) + ' · ' + fmtDist(c) + ' · ' + priceText(c) + '</p>' +
@@ -807,7 +822,7 @@
 
   function vProfile(target) {
     const st = S.get(), p = st.profile, a = p && D.ARCHETYPE_BY_ID[p.archetype], me = CM.auth.current();
-    const favs = (st.favCafes || []).map((id) => D.CAFE_BY_ID[id]).filter(Boolean), codes = codeHist();
+    const favs = (st.favCafes || []).map((id) => D.CAFE_BY_ID[id] || CM.catalog.saved(id)).filter(Boolean), codes = codeHist();
     const stamps = new Set(S.live().map((v) => v.cafeId)).size;
     const loc = st.location.source === 'gps' ? 'ตำแหน่งของคุณ (GPS)' : D.DEMO_CENTER.name;
     const previous = $('.profile-page', view);
@@ -887,11 +902,14 @@
 
   function vFavorites() {
     const ids = S.get().favCafes || [], rank = new Map(E.rank(session()).map((s) => [s.cafe.id, s]));
-    const items = ids.map((id) => rank.get(id)).filter(Boolean);
+    const items = ids.map(id => {
+      const s = rank.get(id), c = CM.catalog.saved(id);
+      return s ? rowCard(s, { line:s.cafe.tagline, ev:evOf(s.cafe) }) : c ? CM.catalog.card(c) : '';
+    }).filter(Boolean);
     return { nav: true, html:
       '<header class="hero-top ambient compact"><div class="topbar between"><div class="topbar">' + backBtn('#/profile') + '<span class="brand">' + I('heart', 20) + 'คาเฟ่โปรด</span></div>' + weatherChip() + '</div></header>' +
       '<section class="pad rise">' + (items.length
-        ? '<p class="muted small">' + items.length + ' ร้าน · เรียงจากที่เพิ่มล่าสุด</p><div class="list">' + items.map((s) => rowCard(s, { line: s.cafe.tagline, ev: evOf(s.cafe) })).join('') + '</div>'
+        ? '<p class="muted small">' + items.length + ' ร้าน · เรียงจากที่เพิ่มล่าสุด</p><div class="list">' + items.join('') + '</div>'
         : '<div class="card empty fav-empty">' + I('heart', 26) + '<p><b>ยังไม่มีคาเฟ่โปรด</b></p><p class="muted small">เปิดหน้าร้านแล้วแตะหัวใจ ร้านจะมาอยู่ที่นี่</p><a class="btn primary sm" href="#/discover">ไปสำรวจคาเฟ่</a></div>') + '</section>' };
   }
 
@@ -1088,7 +1106,7 @@
     weatherSig = sig;
     if (first) return;   // the boot render already used this context
     const n = parseRoute().name;
-    if (sheetOpen || n === 'quiz' || n === 'welcome' || n === 'persona' || n === 'intro') return;
+    if ($('#catPage') || sheetOpen || n === 'quiz' || n === 'welcome' || n === 'persona' || n === 'intro') return;
     if (n === 'map' && map) {
       $('[data-weather-chip]').outerHTML = weatherChip();
       if (!$('#catalogArea')) drawMarkers(false);
@@ -1259,7 +1277,7 @@
       refreshHome();
       $('#today').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     },
-    'retry-map': () => render(),
+    'retry-catalog': () => render(),
     'locate-me': (el) => locateMe(el),
     'toggle-filter': (el) => {
       const k = el.dataset.k;
@@ -1270,6 +1288,7 @@
     'open-weather': () => sheetWeather(),
     'fav-cafe': (el) => {
       const st = S.get(), id = el.dataset.id, list = st.favCafes || [], on = !list.includes(id);
+      if (on) CM.catalog.remember(id);
       S.patch({ favCafes: on ? [id].concat(list) : list.filter((x) => x !== id) });
       el.classList.toggle('on', on); el.classList.remove('pop'); if (on) { void el.offsetWidth; el.classList.add('pop'); } el.setAttribute('aria-pressed', on); el.setAttribute('aria-label', on ? 'นำออกจากรายการโปรด' : 'เพิ่มในรายการโปรด');
       toast(on ? 'เพิ่มในรายการโปรดแล้ว' : 'นำออกจากรายการโปรดแล้ว');

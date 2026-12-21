@@ -413,6 +413,6 @@
 
   CM.engine = {
     clamp, hash, distKm, buildProfile, likes, analyzeText, moodHeadline, weatherFit, openInfo, fmtHour,
-    hiddenInfo, textMatch, otherHit, scoreCafe, rank, drinkRank, stats, PM_HIGH, pmBand, hasAir, airFit, achievementProgress, levelInfo, makeVisit, persScore
+    hiddenInfo, weightsScore, textMatch, otherHit, scoreCafe, rank, drinkRank, stats, PM_HIGH, pmBand, hasAir, airFit, achievementProgress, levelInfo, makeVisit, persScore
   };
 })();

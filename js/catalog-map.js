@@ -37,10 +37,14 @@ export async function mount(map, target) {
         return (await blocks.get(d))[i - d.start];
       }));
       if (controller.signal.aborted || !cards.isConnected) return;
-      const items = rows.map(row => cafeCard(row, true));
-      if (items.length === 1) items[0].open = true;
+      const items = rows.map(row => cafeCard(row));
       cards.replaceChildren(...items);
-      items[0].querySelector('summary').scrollIntoView({block:'center'});
+      cards.onclick = e => {
+        if (!e.target.closest('.cat-row')) return;
+        const [province,district] = Array.from(area.querySelectorAll('select'), s => s.value);
+        history.replaceState({catalogMap:{province,district,center:map.getCenter(),zoom:map.getZoom(),ids}}, '');
+      };
+      items[0].scrollIntoView({block:'center'});
     } catch {
       if (controller.signal.aborted) return;
       const retry = document.createElement('button');
@@ -114,7 +118,15 @@ export async function mount(map, target) {
   }
 
   cards.classList.add('cat-list');
-  areaFilters(area, index, select);
+  const previous = history.state?.catalogMap;
+  areaFilters(area, index, select, previous);
+  if (previous) {
+    select(previous.province,previous.district);
+    map.setView(previous.center,previous.zoom,{animate:false});
+    map.on('moveend', draw);
+    draw();
+    return show(previous.ids);
+  }
   const i = Number(target)-1;
   const focus = Number.isInteger(i) && i >= 0 && i < index.total && lat(i);
   if (focus) map.setView([lat(i),lon(i)], 17, {animate:false});

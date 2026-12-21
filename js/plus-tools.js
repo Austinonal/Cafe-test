@@ -27,7 +27,7 @@
   }
 
   function vNotes() {
-    const list = Object.keys(notes()).map((id) => ({ id, n: notes()[id], c: D.CAFE_BY_ID[id] })).filter((x) => x.c && (x.n.r || x.n.t || Object.keys(x.n.d || {}).length)).sort((a, b) => (b.n.at || 0) - (a.n.at || 0));
+    const list = Object.keys(notes()).map((id) => ({ id, n: notes()[id], c: D.CAFE_BY_ID[id] || CM.catalog.saved(id) })).filter((x) => x.c && (x.n.r || x.n.t || Object.keys(x.n.d || {}).length)).sort((a, b) => (b.n.at || 0) - (a.n.at || 0));
     const stars = (r) => '<span class="stars" aria-label="' + r + ' ดาว">' + [1, 2, 3, 4, 5].map((i) => '<span class="' + (i <= r ? 'on' : '') + '">' + I('star', 15) + '</span>').join('') + '</span>';
     if (!plus()) {
       const c = (S.live().map((v) => D.CAFE_BY_ID[v.cafeId]).filter(Boolean).pop()) || D.CAFES[0];
@@ -297,13 +297,14 @@
   function install(a) {
     api = a;
     const H = a.H, toast = a.toast, redo = () => a.render(true);
-    H['note-rate'] = (el) => { const n = (notes()[el.dataset.id] = notes()[el.dataset.id] || {}), k = +el.dataset.k; n.r = n.r === k ? 0 : k; n.at = Date.now(); S.save(); redo(); };
+    H['note-rate'] = (el) => { CM.catalog.remember(el.dataset.id); const n = (notes()[el.dataset.id] = notes()[el.dataset.id] || {}), k = +el.dataset.k; n.r = n.r === k ? 0 : k; n.at = Date.now(); S.save(); redo(); };
     H['note-drink'] = (el) => {
-      const c = D.CAFE_BY_ID[el.dataset.id], dn = c && c.drinks[+el.dataset.n]; if (!dn) return;
+      const c = D.CAFE_BY_ID[el.dataset.id] || CM.catalog.remember(el.dataset.id), dn = c && c.drinks[+el.dataset.n]; if (!dn) return;
       const n = (notes()[c.id] = notes()[c.id] || {}); n.d = n.d || {}; if (n.d[dn.name] === el.dataset.k) delete n.d[dn.name]; else n.d[dn.name] = el.dataset.k; n.at = Date.now(); S.save(); redo();
     };
     document.addEventListener('change', (e) => {   // fires when the textarea loses focus, so typing never re-renders the page
       if (e.target.id !== 'noteText' || !plus()) return;
+      CM.catalog.remember(e.target.dataset.id);
       const n = (notes()[e.target.dataset.id] = notes()[e.target.dataset.id] || {}); n.t = e.target.value.trim(); n.at = Date.now(); S.save(); toast('บันทึกโน้ตแล้ว');
     });
     const clr = () => { draft.times = {}; };   // a new province / length / mood re-plans the days, so typed times no longer apply
