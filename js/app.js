@@ -335,7 +335,20 @@
         .map((s) => ({ s, line: s.cafe.tagline })) }
   };
 
-  function vDiscover() {
+  const catalogCredits = '<p class="small muted">ข้อมูล ณ 28 พ.ย. 2569 · <a href="catalog/credits.txt" target="_blank" rel="noopener">แหล่งข้อมูลและสิทธิ์การใช้</a></p>';
+  const loadDirectory = () => import('./catalog.js').catch(() => { const root = document.querySelector('cafe-directory'); if (root) root.textContent = 'โหลดหน้าค้นหาไม่สำเร็จ กรุณารีเฟรชหน้า'; });
+  function browseModes(route, mood) {
+    if (!D.CAFES.length) return '';
+    return '<nav class="seg" aria-label="เลือกกลุ่มร้าน">' +
+      '<a href="#/' + route + '"' + (mood ? '' : ' aria-current="page"') + '>ทั่วไทย</a>' +
+      '<a href="#/' + route + '/mood"' + (mood ? ' aria-current="page"' : '') + '>ตาม Mood</a></nav>';
+  }
+
+  function vDiscover(mood) {
+    const header = '<header class="hero-top ambient compact"><div class="topbar between"><span class="brand">' + I('compass', 20) + 'Discover</span>' + weatherChip() + '</div>' + browseModes('discover', mood);
+    if (!mood) return { nav: true, mount: loadDirectory, html: header +
+      '<h1 class="display sm">สำรวจคาเฟ่ทั่วไทย</h1></header>' +
+      '<section class="pad"><cafe-directory discover>กำลังโหลด…</cafe-directory>' + catalogCredits + '</section>' };
     const ses = session(), all = D.CAFES;
     const dp = E.drinkRank(ses)[0];
     const hidN = all.filter((c) => E.hiddenInfo(c).eligible).length;
@@ -351,7 +364,7 @@
       ['pin', 'ร้านท้องถิ่น', all.filter((c) => c.local).length + ' ร้านพื้นถิ่นภาคเหนือ/ใต้ และตลาดนัดคาเฟ่', '#/lens/local', 9]
     ].map((r) => '<a class="lens-card"' + (r[4] ? ' data-new="' + r[4] + '"' : '') + ' href="' + r[3] + '"><span class="lens-ic">' + I(r[0], 26) + '</span><span class="lc-t"><b>' + r[1] + '</b><small>' + esc(r[2]) + '</small></span>' + I('chevron-right', 20) + '</a>').join('');
     return { nav: true, html:
-      '<header class="hero-top ambient"><div class="topbar between"><span class="brand">' + I('compass', 20) + 'Discover</span>' + weatherChip() + '</div>' +
+      header +
       '<h1 class="display">สำรวจคาเฟ่<br>แบบไม่ซ้ำเดิม</h1><p class="lead sm">เลือกมุมมองที่อยากเล่นวันนี้</p></header>' +
       '<section class="pad rise"><div class="list lens">' + rows + '</div></section>' };
   }
@@ -397,26 +410,28 @@
     ['local', 'ท้องถิ่น', (s) => !!s.cafe.local]
   ];
 
-  function vMap() {
+  function vMap(mood) {
     const hasMood = !!S.get().mood;
     const chips = MAP_FILTERS.filter((f) => f[0] !== 'mood' || hasMood).map((f) =>
       '<button class="fchip' + (mapFilters.has(f[0]) ? ' on' : '') + '" data-act="toggle-filter" data-k="' + f[0] + '" aria-pressed="' + mapFilters.has(f[0]) + '">' + f[1] + '</button>').join('');
-    return { nav: true, mount: initMap, html:
+    return { nav: true, mount: () => initMap(mood), html:
       '<header class="hero-top ambient compact"><div class="topbar between"><span class="brand">' + I('map', 20) + 'Map</span>' + weatherChip() + '</div>' +
-      '<div class="fchips" role="group" aria-label="ตัวกรองแผนที่">' + chips + '</div>' + geoRow() + '</header>' +
-      '<section class="map-wrap"><div class="map-stage"><div id="map" class="map"></div><button class="locate-btn" id="locateBtn" data-act="locate-me" aria-label="หาตำแหน่งของฉัน">' + I('navigation', 22) + '</button></div><p id="mapCount" class="map-count" aria-live="polite"></p><div id="mapCard" class="pad tight"></div></section>' };
+      browseModes('map', mood) + (mood ? '<div class="fchips" role="group" aria-label="ตัวกรองแผนที่">' + chips + '</div>' + geoRow() : '<div id="catalogArea"></div>') + '</header>' +
+      '<section class="map-wrap"><div class="map-stage"><div id="map" class="map"></div><button class="locate-btn" id="locateBtn" data-act="locate-me" aria-label="หาตำแหน่งของฉัน">' + I('navigation', 22) + '</button></div><p id="mapCount" class="map-count" aria-live="polite"></p><div id="mapCard" class="pad tight"></div>' +
+      (mood ? '' : '<div class="pad tight">' + catalogCredits + '</div>') + '</section>' };
   }
 
   const mapStyles = { liberty: 'ถนน', positron: 'เรียบ', dark: 'มืด' };
   const mapStyle = () => Object.hasOwn(mapStyles, S.get().mapStyle) ? S.get().mapStyle : 'liberty';
 
-  function initMap() {
+  function initMap(mood) {
     const box = $('#map');
     if (!box) return;
     meMarker = meAcc = null;
-    bindGeoRow();
+    if (mood) bindGeoRow();
     if (!window.L) { box.innerHTML = '<div class="map-fallback">' + I('map', 28) + '<p>ต้องต่ออินเทอร์เน็ตเพื่อโหลดแผนที่</p><a class="btn ghost" href="#/discover">ดูเป็นรายการแทน</a></div>'; return; }
-    const c = center();
+    const loc0 = S.get().location;
+    const c = !mood && loc0.source === 'gps' ? loc0 : center();
     const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
     map = L.map(box, { zoomSnap: 0.25, zoomDelta: 0.5, zoomAnimation: motion, fadeAnimation: motion, markerZoomAnimation: motion, inertia: motion }).setView([c.lat, c.lon], 12);
     L.control.scale({ imperial: false }).addTo(map);
@@ -440,9 +455,15 @@
         gl.once('load', () => gl.off('error', onError));
       } catch { fallback(); }
     } else fallback();
-    const loc0 = S.get().location;
     if (loc0.source === 'gps') showMe(loc0);
-    drawMarkers(true);
+    if (mood) return drawMarkers(true);
+    const count = $('#mapCount');
+    count.textContent = 'กำลังโหลดพิกัดร้านทั่วไทย…';
+    import('./catalog-map.js').then(module => {
+      if (owner === map) return module.mount(owner, parseRoute().arg);
+    }).catch(() => {
+      if (owner === map) count.innerHTML = 'โหลดพิกัดไม่สำเร็จ <button class="btn ghost" data-act="retry-map">ลองอีกครั้ง</button>';
+    });
   }
 
   /* province / district filter (selects: native, work well on mobile) */
@@ -484,12 +505,15 @@
       try { p = await getPos({ enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }); }
       catch (e) { if (e.code === 1) throw e; p = await getPos({ enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 }); } // shortcut: indoors GPS often times out, so retry once with network location
       const l = { lat: p.coords.latitude, lon: p.coords.longitude, source: 'gps' };
+      if (!btn.isConnected) return;
       S.patch({ location: l });
       if (W.refresh) W.refresh().catch(() => {});
+      const province = $('#catalogArea select');
+      if (province) { province.value = ''; province.onchange(); }
       showMe(l, p.coords.accuracy);
       map.setView([l.lat, l.lon], Math.max(map.getZoom(), 15), { animate: map.options.zoomAnimation });
       btn.classList.add('on');
-      toast(!nearAnyCafe(l) ? 'พบตำแหน่งแล้ว แต่ยังไม่มีคาเฟ่ในแอปใกล้คุณ' : 'พบตำแหน่งของคุณแล้ว (±' + Math.round(p.coords.accuracy) + ' ม.)');
+      toast('พบตำแหน่งของคุณแล้ว (±' + Math.round(p.coords.accuracy) + ' ม.)');
     } catch (e) {
       toast(e && e.code === 1 ? 'ยังไม่ได้อนุญาตตำแหน่ง — เปิดสิทธิ์ตำแหน่งของเบราว์เซอร์ในการตั้งค่า แล้วกดใหม่'
         : e && e.code === 3 ? 'หาตำแหน่งนานเกินไป — ลองออกที่โล่งแล้วกดใหม่'
@@ -972,7 +996,7 @@
   const BROWSE = ['home', 'results', 'cafe', 'discover', 'search', 'catalog', 'map', 'lens', 'hidden', 'drink', 'intro', 'quiz', 'persona'];
   const PUBLIC = ['welcome', 'login', 'signup', 'studio', 'dev'];
   // Pages that recommend cafés need at least one café (the developer may have removed the samples before adding real ones)
-  const NEEDS_CAFES = ['home', 'discover', 'results', 'lens', 'hidden', 'drink', 'search', 'persona'];   // (the map still opens with no cafés)
+  const NEEDS_CAFES = ['home', 'results', 'lens', 'hidden', 'drink', 'search', 'persona'];   // (the map still opens with no cafés)
   const vEmpty = () => ({ nav: true, html: '<header class="hero-top ambient"><div class="topbar between"><span class="brand">' + I('coffee', 20) + 'Café Mood</span></div><h1 class="display sm">ยังไม่มีคาเฟ่ในระบบ</h1><p class="lead sm">กำลังเตรียมร้านให้คุณ — กลับมาดูใหม่เร็ว ๆ นี้</p></header><section class="pad"><div class="card empty fav-empty">' + I('coffee', 26) + '<p><b>ยังไม่มีร้านให้แนะนำ</b></p><p class="muted small">เมื่อมีคาเฟ่เข้ามา คำแนะนำตาม Mood อากาศ และนิสัยคาเฟ่ของคุณจะขึ้นที่นี่</p></div></section>' });
   function render(keepScroll) {
     const r = parseRoute(), st = S.get();
@@ -1000,15 +1024,15 @@
       case 'results': v = vResults(); break;
       case 'search': v = vSearch(); break;
       case 'catalog':
-        v = { nav: true, html: '<header class="hero-top ambient compact">' + backBtn('#/home') + '<h1 class="display sm">คาเฟ่ทั่วไทย</h1></header><section class="pad"><cafe-directory>กำลังโหลด…</cafe-directory><p class="small muted">ข้อมูล ณ 28 พ.ย. 2569 · <a href="catalog/credits.txt" target="_blank" rel="noopener">แหล่งข้อมูลและสิทธิ์การใช้</a></p></section>',
-          mount: () => import('./catalog.js').catch(() => { const root = document.querySelector('cafe-directory'); if (root) root.textContent = 'โหลดหน้าค้นหาไม่สำเร็จ กรุณารีเฟรชหน้า'; }) };
+        v = { nav: true, html: '<header class="hero-top ambient compact">' + backBtn('#/home') + '<h1 class="display sm">คาเฟ่ทั่วไทย</h1></header><section class="pad"><cafe-directory>กำลังโหลด…</cafe-directory>' + catalogCredits + '</section>',
+          mount: loadDirectory };
         break;
       case 'cafe': v = vCafe(r.arg); break;
-      case 'discover': v = vDiscover(); break;
+      case 'discover': v = vDiscover(r.arg === 'mood' && D.CAFES.length > 0); break;
       case 'lens': v = vLens(r.arg); break;
       case 'hidden': v = vHidden(); break;
       case 'drink': v = vDrink(); break;
-      case 'map': v = vMap(); break;
+      case 'map': v = vMap(r.arg === 'mood' && D.CAFES.length > 0); break;
       case 'passport': v = vPassport(); break;
       case 'profile': v = vProfile(r.arg); break;
       case 'studio': v = ST.view(r.arg); break;
@@ -1067,7 +1091,10 @@
     if (sheetOpen || n === 'quiz' || n === 'welcome' || n === 'persona' || n === 'intro') return;
     if (n === 'map' && map) {
       $('[data-weather-chip]').outerHTML = weatherChip();
-      drawMarkers(false);
+      if (!$('#catalogArea')) drawMarkers(false);
+    } else if ($('cafe-directory')) {
+      const chip = $('[data-weather-chip]');
+      if (chip) chip.outerHTML = weatherChip();
     } else render(true);
     CM.ux.say('อากาศเปลี่ยนเป็น ' + c.label + ' อัปเดตคำแนะนำแล้ว');
   });
@@ -1232,6 +1259,7 @@
       refreshHome();
       $('#today').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     },
+    'retry-map': () => render(),
     'locate-me': (el) => locateMe(el),
     'toggle-filter': (el) => {
       const k = el.dataset.k;

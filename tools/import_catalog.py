@@ -3,6 +3,7 @@ import csv
 import gzip
 import io
 import json
+import struct
 import sys
 import zipfile
 from itertools import groupby
@@ -11,6 +12,20 @@ from pathlib import Path
 
 def encode(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()
+
+
+def build_points(dest, manifest):
+    # One pair of microdegrees per row, in the same order as the district packs.
+    with (dest / "points.bin").open("wb") as out:
+        for province in manifest["provinces"].values():
+            pack = (dest / province["file"]).read_bytes()
+            for offset, size, count in province["districts"].values():
+                rows = json.loads(gzip.decompress(pack[offset:offset + size]))
+                assert len(rows) == count
+                for row in rows:
+                    assert int(row["0"]) == out.tell() // 8 + 1
+                    lat, lon = (round(float(row.get(k, 0)) * 1e6) for k in ("7", "8"))
+                    out.write(struct.pack("<ii", lat, lon))
 
 
 def build(source, dest):
@@ -41,6 +56,7 @@ def build(source, dest):
                 provinces[p] = {"file": filename, "districts": districts}
     manifest = {"fields": fields, "total": total, "provinces": provinces}
     (dest / "index.json").write_bytes(encode(manifest))
+    build_points(dest, manifest)
 
 
 if __name__ == "__main__":

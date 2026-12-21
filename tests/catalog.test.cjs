@@ -5,6 +5,9 @@ const {gunzipSync} = require('node:zlib');
 const dir = join(__dirname, '../catalog');
 const index = JSON.parse(readFileSync(join(dir, 'index.json')));
 const ids = new Set();
+const points = readFileSync(join(dir, 'points.bin'));
+assert.equal(points.length, index.total * 8);
+let mapped = 0;
 let districts = 0;
 for (const [province, area] of Object.entries(index.provinces)) {
   const pack = readFileSync(join(dir, area.file));
@@ -18,6 +21,14 @@ for (const [province, area] of Object.entries(index.provinces)) {
       assert.equal(row[3],province);
       assert.equal(row[4],district);
       assert.ok(row[2] && !ids.has(row[0]));
+      assert.equal(+row[0], ids.size + 1);
+      const lat = points.readInt32LE(ids.size * 8) / 1e6;
+      const lon = points.readInt32LE(ids.size * 8 + 4) / 1e6;
+      assert.ok(Math.abs(lat - (row[7] || 0)) < 0.000001 && Math.abs(lon - (row[8] || 0)) < 0.000001);
+      if (lat || lon) {
+        assert.ok(lat > 5 && lat < 21 && lon > 97 && lon < 106);
+        mapped++;
+      }
       ids.add(row[0]);
     }
     districts++;
@@ -28,4 +39,5 @@ assert.equal(ids.size,index.total);
 assert.equal(ids.size,143352);
 assert.equal(Object.keys(index.provinces).length,77);
 assert.equal(districts,928);
+assert.equal(mapped,141482);
 console.log('Verified',ids.size,'cafés in',districts,'districts');

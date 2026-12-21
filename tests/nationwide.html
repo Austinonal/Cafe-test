@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Nationwide café discovery</title>
+<iframe title="Café Mood" width="390" height="844" src="../index.html#/discover"></iframe>
+<pre id="result">Running…</pre>
+<script>
+const frame = document.querySelector('iframe');
+const find = selector => frame.contentDocument.querySelector(selector);
+async function waitFor(selector) {
+  for (let i = 0; i < 150; i++) {
+    const node = find(selector);
+    if (node) return node;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw Error('Missing ' + selector);
+}
+function select(name, value) {
+  const field = find('[name=' + name + ']');
+  field.value = value;
+  field.dispatchEvent(new Event('change'));
+}
+async function check() {
+  await waitFor('cafe-directory summary');
+  if (find('[name=province]').length !== 78) throw Error('Missing province');
+  select('province', 'กระบี่');
+  select('district', 'คลองท่อม');
+  const input = await waitFor('cafe-directory input:enabled');
+  input.value = '108 คาเฟ่';
+  input.dispatchEvent(new Event('input'));
+  find('.cat-list summary').click();
+  (await waitFor('a[href="#/map/1"]')).click();
+  const name = await waitFor('#mapCard strong');
+  if (name.textContent !== input.value) throw Error('Wrong café');
+  await frame.contentWindow.CM.weather.setOverride('rain');
+  if (find('#mapCard strong') !== name) throw Error('Weather reset selection');
+  select('province', 'เชียงใหม่');
+  select('district', 'เมืองเชียงใหม่');
+  const pin = await waitFor('.cat-marker');
+  if (find('#mapCard strong') || !find('#mapCount').textContent.includes('4,878')) throw Error('Wrong district');
+  pin.click();
+  frame.contentWindow.history.back();
+  const restored = await waitFor('cafe-directory input:enabled');
+  if (restored.value !== input.value) throw Error('Search lost on back');
+}
+check().then(() => result.textContent = 'PASS').catch(error => result.textContent = 'FAIL ' + error);
+</script>
