@@ -204,6 +204,9 @@
 
   function view(sub) {
     if (!isDev()) return { nav: true, html: gate() };
+    if (sub === 'catalog') return { nav:true, html:head('แก้ไขคาเฟ่ทั่วไทย','#/dev') +
+      '<section class="pad"><cafe-directory edit>กำลังโหลด…</cafe-directory></section>', mount:CM.catalogUI.loadDirectory };
+    if (/^catalog-[1-9]\d*$/.test(sub)) return CM.catalogUI.catalogView(sub.slice(8), true);
     if (sub === 'add') return { nav: true, html: form(null) };
     if (/^edit-/.test(sub || '')) return { nav: true, html: form(sub.slice(5)) };
     if (/^product-/.test(sub || '')) return { nav: true, html: productForm(sub.slice(8)) };
@@ -243,8 +246,10 @@
     const issuedCard = ic ? '<div class="card codecard issued"><small class="cc-k">รหัสเจ้าของร้าน · ' + esc(ic.name) + '</small><div class="cc-row"><b class="mycode" id="dvIssued">' + issued.code + '</b><button class="btn ghost sm" data-act="copy-text" data-v="' + issued.code + '">คัดลอก</button></div>' +
       '<p class="muted small">ส่งรหัสนี้ให้เจ้าของร้านหลังยืนยันตัวตนแล้ว (เช่น โทรกลับเบอร์ร้านหรือทัก LINE ร้าน) รหัสนี้แสดงครั้งเดียว ระบบเก็บแค่ค่าเข้ารหัส ถ้าทำหายให้ออกรหัสใหม่ · ส่งออก content.js ด้วย รหัสถึงจะใช้ได้บนเครื่องอื่น</p><button class="btn text sm" data-act="dv-dismiss">ปิด</button></div>' : '';
     const drafts = l.drafts.length ? '<h2 class="grp-t">ร่างจาก Google Maps (' + l.drafts.length + ')</h2><div class="card menu">' + l.drafts.map((d) => '<div class="mrow static"><span class="mt"><b>' + esc(d.name || '(ไม่มีชื่อ)') + '</b><small>' + esc(d.area || '') + ' · ยังต้องใส่เมนูและจุดถ่ายรูป</small></span><div class="dv-btns"><button class="btn ghost sm" data-act="dv-draft-open" data-id="' + d.id + '">เปิดในฟอร์ม</button><button class="btn ghost sm" data-act="dv-draft-del" data-id="' + d.id + '">ลบร่าง</button></div></div>').join('') + '</div>' : '';
-    const pending = l.cafes.length + l.news.length + Object.keys(l.owners).length + Object.keys(l.shops).length + l.removed.length + l.revoked.length;
+    const catalogCount = Object.keys(l.catalog || {}).length;
+    const pending = catalogCount + l.cafes.length + l.news.length + Object.keys(l.owners).length + Object.keys(l.shops).length + l.removed.length + l.revoked.length;
     return head('หลังบ้านผู้พัฒนา') + '<section class="pad stagger">' + issuedCard + tokCard() +
+      '<a class="btn primary block" href="#/dev/catalog">' + I('edit',18) + 'แก้ไขคาเฟ่ทั่วไทย · แก้แล้ว ' + catalogCount + ' ร้าน</a>' +
       '<div class="row2"><a class="btn primary" href="#/dev/add">' + I('plus', 18) + 'เพิ่มร้าน</a><a class="btn ghost" href="#/dev/import">' + I('pin', 18) + 'จาก Google Maps</a></div>' +
       '<div class="row2"><a class="btn ghost" href="#/dev/codes">' + I('sparkles', 18) + 'ออกโค้ด</a><a class="btn ghost" href="#/dev/inbox">' + I('wallet', 18) + 'รับเรื่องจากร้าน</a></div>' +
       '<div class="row2"><a class="btn ghost" href="#/dev/products">' + I('trophy', 18) + 'แพ็กเกจและฟีเจอร์</a><a class="btn ghost" href="#/dev/news">' + I('bolt', 18) + 'ประกาศ (' + newsActive().length + ')</a></div>' +
@@ -252,7 +257,7 @@
       '<a class="btn ghost block" href="eval.html">' + I('check', 18) + 'ชุดทดสอบสูตรแนะนำ</a>' + drafts +
       '<div class="card"><h2 class="sec-title first">' + I('refresh', 20) + 'เผยแพร่ให้ทุกคนเห็น</h2>' +
       '<p class="muted small">ร้าน ประกาศ รหัสเจ้าของ และข้อมูลร้านที่ทำที่นี่เห็นในเครื่องนี้ทันที ถ้าจะให้ทุกคนเห็น: กดดาวน์โหลด content.js แล้วอัปโหลดทับไฟล์ <b>js/content.js</b> ใน GitHub (Add file → Upload files) รอ 1–2 นาที</p>' +
-      '<p class="muted small">ในเครื่องนี้ยังไม่ได้เผยแพร่: ร้าน ' + l.cafes.length + ' · ประกาศ ' + l.news.length + ' · รหัสเจ้าของ ' + Object.keys(l.owners).length + ' · ข้อมูลร้าน ' + Object.keys(l.shops).length + (pending ? '' : ' (ยังไม่มีอะไรใหม่)') + '</p>' +
+      '<p class="muted small">ในเครื่องนี้ยังไม่ได้เผยแพร่: ร้าน ' + l.cafes.length + ' · ประกาศ ' + l.news.length + ' · รหัสเจ้าของ ' + Object.keys(l.owners).length + ' · ข้อมูลร้าน ' + Object.keys(l.shops).length + ' · คาเฟ่ทั่วไทย ' + catalogCount + (pending ? '' : ' (ยังไม่มีอะไรใหม่)') + '</p>' +
       '<button class="btn primary" data-act="dv-export">ดาวน์โหลด content.js</button></div>' +
       '<h2 class="grp-t">ร้านทั้งหมด (' + D.CAFES.length + ')</h2>' + (samplesLeft() ? '<button class="btn ghost block" data-act="dv-del-samples">ลบร้านตัวอย่างทั้งหมด (' + samplesLeft() + ' ร้าน)</button>' : '') + grouped() +
       '<div class="card menu danger-zone"><button class="mrow" data-act="dv-logout"><span class="mi">' + I('lock', 20) + '</span><span class="mt"><b>ออกจากระบบผู้พัฒนา</b><small>ปิดหลังบ้านบนเครื่องนี้</small></span></button></div></section>';
@@ -707,7 +712,7 @@
 
     H['dv-export'] = () => {
       const a0 = devAuth(), l = L();
-      const out = { dev: a0 && a0.salt ? { salt: a0.salt, hash: a0.hash } : content.dev, cafes: allCafes(), announcements: allNews(), owners: Object.assign({}, content.owners, l.owners), shops: shops(), pay: l.pay || content.pay, signPub: l.signPub || content.signPub, revoked: Array.from(new Set(revokedIds())), removed: removedIds(), contact: contact(), products: products() };
+      const out = { dev: a0 && a0.salt ? { salt: a0.salt, hash: a0.hash } : content.dev, cafes: allCafes(), catalog: {...content.catalog,...l.catalog}, announcements: allNews(), owners: Object.assign({}, content.owners, l.owners), shops: shops(), pay: l.pay || content.pay, signPub: l.signPub || content.signPub, revoked: Array.from(new Set(revokedIds())), removed: removedIds(), contact: contact(), products: products() };
       Object.keys(out.owners).forEach((id) => { if (l.removed.includes(id)) delete out.owners[id]; });
       Object.keys(out.shops).forEach((id) => { if (l.removed.includes(id)) delete out.shops[id]; });
       download('content.js', '/* Café Mood — content published by the developer.\n   This file is generated: Profile → ผู้พัฒนา → ส่งออก content.js, then upload it over js/content.js.\n   Empty = only the sample cafés in data.js. */\nwindow.CM = window.CM || {};\nCM.content = ' + JSON.stringify(out, null, 2) + ';\n');

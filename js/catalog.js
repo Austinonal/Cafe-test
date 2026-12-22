@@ -1,13 +1,13 @@
 // This module is requested only when the nationwide directory is opened.
-const base = new URL('../catalog/', import.meta.url);
-const format = n => n.toLocaleString('th-TH');
+export const base = new URL('../catalog/', import.meta.url);
+export const format = n => n.toLocaleString('th-TH');
 const el = (tag, text) => {
   const node = document.createElement(tag);
   if (text != null) node.textContent = text;
   return node;
 };
 let manifest;
-async function directory() {
+export async function directory() {
   if (manifest) return manifest;
   const response = await fetch(new URL('index.json', base));
   if (!response.ok) throw Error('catalog index');
@@ -30,30 +30,80 @@ export async function readDistrict(url, [offset, size, count], signal) {
   return data;
 }
 
-function link(value, label) {
-  try {
-    const url = new URL(value);
-    if (!['https:', 'http:'].includes(url.protocol)) return el('span', value);
-    const a = el('a', label || url.hostname);
-    a.href = url.href;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    return a;
-  } catch { return el('span', value); }
+export function areaFilters(root, index, change, initial = {}) {
+  root.innerHTML = '<div class="cat-filters"><label>จังหวัด<select name="province"><option value="">ทุกจังหวัด</option></select></label><label>อำเภอ / เขต<select name="district"><option value="">ทุกอำเภอ / เขต</option></select></label></div>';
+  const p = root.querySelector('[name=province]'), d = root.querySelector('[name=district]');
+  for (const name of Object.keys(index.provinces).sort((a,b) => a.localeCompare(b,'th')))
+    p.add(new Option(name, name));
+  function districts() {
+    d.length = 1;
+    const region = index.provinces[p.value];
+    d.disabled = !region;
+    if (region) for (const [name, info] of Object.entries(region.districts).sort(([a],[b]) => a.localeCompare(b,'th')))
+      d.add(new Option(name + ' · ' + format(info[2]) + ' ร้าน', name));
+  }
+  p.value = initial.province || '';
+  districts();
+  d.value = initial.district || '';
+  p.onchange = () => { districts(); change(p.value, ''); };
+  d.onchange = () => change(p.value, d.value);
 }
 
+const {types,profile,card} = CM.catalog;
+const recent = new Map();
+export function cafeCard(row, edit = false) {
+  if (recent.size >= 120) recent.delete(recent.keys().next().value);
+  recent.set(row[0],row);
+  const template = document.createElement('template');
+  template.innerHTML = card(profile(row),edit);
+  return template.content.firstElementChild;
+}
+
+async function lookup(id) {
+  if (recent.has(id)) return recent.get(id);
+  const index = await directory();
+  let offset = Number(id)-1;
+  for (const p of Object.values(index.provinces)) {
+    for (const info of Object.values(p.districts)) {
+      if (offset < info[2]) {
+        const row = (await readDistrict(new URL(p.file,base),info))[offset];
+        if (row?.[0] === id) return row;
+        throw Error('catalog id');
+      }
+      offset -= info[2];
+    }
+  }
+}
+
+export async function openProfile(root,id,edit) {
+  const row = await lookup(id);
+  if (!root.isConnected) return;
+  if (!row) { root.textContent = 'ไม่พบร้านนี้'; return; }
+  const cafe = profile(row);
+  document.title = cafe.name + ' · Café Mood';
+  if (edit) return CM.catalog.editor(cafe,root);
+  CM.catalog.current = cafe;
+  root.innerHTML = CM.catalog.detail(cafe);
+}
+
+const discoverArea = {};
+const homeArea = {};
+const adminArea = {};
 class CafeDirectory extends HTMLElement {
   connectedCallback() {
-    this.innerHTML = '<div class="cat-filters"><label>จังหวัด<select name="province"><option value="">เลือกจังหวัด</option></select></label><label>อำเภอ / เขต<select name="district" disabled><option value="">เลือกอำเภอ / เขต</option></select></label></div><label class="cat-query">ค้นหาในอำเภอ<input type="search" disabled placeholder="ชื่อร้าน ตำบล หรือประเภท"></label><p role="status" class="muted small"></p><div class="cat-list"></div><button type="button" class="btn ghost" hidden></button>';
-    this.p = this.querySelector('[name=province]');
-    this.d = this.querySelector('[name=district]');
+    this.discover = this.hasAttribute('discover');
+    this.innerHTML = '<div class="cat-area"></div><label class="cat-query">ค้นหาในอำเภอ<input type="search" disabled placeholder="ชื่อร้าน ตำบล หรือประเภท"></label><p role="status" class="muted small"></p><div class="cat-list"></div><button type="button" class="btn ghost" hidden></button>';
     this.q = this.querySelector('input');
     this.message = this.querySelector('[role=status]');
     this.list = this.querySelector('.cat-list');
     this.button = this.querySelector('button');
-    this.p.onchange = () => this.selectProvince();
-    this.d.onchange = () => this.selectDistrict();
-    this.q.oninput = () => this.filter();
+    this.edit = this.hasAttribute('edit') && CM.dev.isDev();
+    this.area = this.edit ? adminArea : this.discover ? discoverArea : homeArea;
+    this.q.oninput = () => { this.area.query = this.q.value; this.filter(); };
+    this.list.onclick = e => {
+      const a = e.target.closest('a');
+      if (a) this.area.selected = a.hash.split('-').pop();
+    };
     this.start();
   }
   disconnectedCallback() { this.request?.abort(); }
@@ -73,71 +123,79 @@ class CafeDirectory extends HTMLElement {
     try {
       this.index = await directory();
       if (!this.isConnected) return;
-      for (const p of Object.keys(this.index.provinces).sort((a,b) => a.localeCompare(b,'th')))
-        this.p.add(new Option(p,p));
-      this.selectProvince();
+      const area = this.area;
+      const select = (province, district) => {
+        Object.assign(area, {province, district, query:'', samples:null, selected:null});
+        this.selectDistrict(province, district);
+      };
+      areaFilters(this.querySelector('.cat-area'), this.index, select, area);
+      this.selectDistrict(area.province || '', area.district || '');
     } catch { this.retry('โหลดรายชื่อพื้นที่ไม่สำเร็จ', () => this.start()); }
   }
-  selectProvince() {
-    this.d.length = 1;
-    const region = this.index.provinces[this.p.value];
-    this.d.disabled = !region;
-    if (region) for (const [d, info] of Object.entries(region.districts).sort(([a],[b]) => a.localeCompare(b,'th')))
-      this.d.add(new Option(d + ' · ' + format(info[2]) + ' ร้าน', d));
-    this.selectDistrict();
-  }
-  async selectDistrict() {
+  async selectDistrict(province, district) {
+    this.q.parentElement.hidden = this.discover && !district;
     this.request?.abort();
     this.rows = this.matches = [];
     this.list.replaceChildren();
     this.button.hidden = true;
     this.q.disabled = true;
-    this.q.value = '';
-    if (!this.d.value) {
-      this.message.textContent = this.p.value ? 'เลือกอำเภอหรือเขตเพื่อดูร้าน' : format(this.index.total) + ' ร้าน · เลือกจังหวัดเพื่อเริ่มค้นหา';
+    this.q.value = this.area.query || '';
+    const region = this.index.provinces[province];
+    if (!district && !this.discover) {
+      this.message.textContent = province ? 'เลือกอำเภอหรือเขตเพื่อดูร้าน' : format(this.index.total) + ' ร้าน · เลือกจังหวัดเพื่อเริ่มค้นหา';
       return;
     }
-    const region = this.index.provinces[this.p.value];
     const request = this.request = new AbortController();
-    this.message.textContent = 'กำลังโหลดร้านใน' + this.d.value + '…';
+    const read = (p, info) => readDistrict(new URL(p.file,base), info, request.signal);
+    this.message.textContent = 'กำลังโหลดร้านใน' + (district || province || 'ประเทศไทย') + '…';
     try {
-      const rows = await readDistrict(new URL(region.file, base), region.districts[this.d.value], request.signal);
+      if (!district) {
+        // Sample just three district blocks instead of downloading whole provinces.
+        const areas = (region ? [region] : Object.values(this.index.provinces))
+          .flatMap(p => Object.values(p.districts).map(info => [p, info]));
+        const total = areas.reduce((n, [,info]) => n + info[2], 0);
+        const pick = list => list.splice(Math.floor(Math.random() * list.length), 1)[0];
+        const samples = this.area.samples || await Promise.all(Array.from({length:Math.min(3, areas.length)}, async () => {
+          const rows = await read(...pick(areas));
+          return [pick(rows), pick(rows)].filter(Boolean);
+        }));
+        if (request.signal.aborted) return;
+        this.area.samples = samples;
+        for (const row of samples.flat()) this.list.append(cafeCard(row));
+        this.message.textContent = 'สุ่มจาก ' + format(total) + ' ร้าน · เลือกอำเภอเพื่อค้นหา';
+        this.button.textContent = 'สุ่มร้านใหม่';
+        this.button.hidden = false;
+        this.button.onclick = () => { this.area.samples = null; this.selectDistrict(province, ''); };
+        return;
+      }
+      const rows = await read(region, region.districts[district]);
       if (request.signal.aborted) return;
       this.rows = rows;
       this.q.disabled = false;
       this.filter();
     } catch {
-      if (!request.signal.aborted) this.retry('โหลดรายชื่อร้านไม่สำเร็จ', () => this.selectDistrict());
+      if (!request.signal.aborted) this.retry('โหลดรายชื่อร้านไม่สำเร็จ', () => this.selectDistrict(province, district));
     }
   }
   filter() {
     const q = this.q.value.trim().toLocaleLowerCase();
-    this.matches = this.rows.filter(r => !q || [2,5,6,9].some(i => r[i]?.toLocaleLowerCase().includes(q)));
+    this.matches = this.rows.filter(r => !q || [r[2],r[5],r[6],r[9],types[r[9]]].some(v => v?.toLocaleLowerCase().includes(q)));
     this.shown = 0;
     this.list.replaceChildren();
     this.more();
+    if (this.area.selected) {
+      const id = this.area.selected;
+      this.area.selected = null;
+      const i = this.matches.findIndex(r => r[0] === id);
+      if (i >= 0) {
+        while (this.shown <= i) this.more();
+        this.list.children[i].scrollIntoView({block:'center'});
+      }
+    }
   }
   more() {
     for (const r of this.matches.slice(this.shown, this.shown + 30)) {
-      const card = el('details'), summary = el('summary');
-      const types = {coffee_shop:'ร้านกาแฟ',cafe:'คาเฟ่',bubble_tea_shop:'ร้านชาไข่มุก',coffee_roastery:'โรงคั่วกาแฟ'};
-      summary.append(el('strong',r[2]),el('small',[r[5],types[r[9]] || r[9],r[34]].filter(Boolean).join(' · ')));
-      card.append(summary);
-      card.addEventListener('toggle', () => {
-        if (!card.open || card.querySelector('dl')) return;
-        const dl = el('dl');
-        for (const [i,v] of Object.entries(r)) {
-          if (+i < 5) continue;
-          dl.append(el('dt',this.index.fields[i]));
-          const dd = el('dd');
-          if (/^https?:\/\//i.test(v)) {
-            for (const u of v.split(' | ')) dd.append(link(u,+i===19?'เปิดแผนที่':null),' ');
-          } else dd.textContent = v;
-          dl.append(dd);
-        }
-        card.append(dl);
-      });
-      this.list.append(card);
+      this.list.append(cafeCard(r,this.edit));
       this.shown++;
     }
     this.message.textContent = this.matches.length ? 'แสดง ' + format(this.shown) + ' จาก ' + format(this.matches.length) + ' ร้าน' : 'ไม่พบร้านที่ตรงกับคำค้นในอำเภอนี้';

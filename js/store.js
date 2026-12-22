@@ -17,6 +17,7 @@
     lineLink: null,         // LINE connection {name, mode, at}
     lineNotify: {},         // LINE notification topics (see thai.js)
     favCafes: [],           // café ids the user hearted (newest first)
+    catalogSaved: {},       // rows referenced by favourites or personal notes
     ent: [],                // products bought or received: [{pid, at, m|d|u}] (see js/ent.js)
     entPending: {},         // purchases waiting for the developer to confirm the transfer
     entUsed: [],            // activation codes already used on this device
