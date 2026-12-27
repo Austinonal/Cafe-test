@@ -125,7 +125,7 @@ class CafeDirectory extends HTMLElement {
       if (!this.isConnected) return;
       const area = this.area;
       const select = (province, district) => {
-        Object.assign(area, {province, district, query:'', samples:null, selected:null});
+        Object.assign(area, {province, district, query:'', samples:null, rows:null, selected:null});
         this.selectDistrict(province, district);
       };
       areaFilters(this.querySelector('.cat-area'), this.index, select, area);
@@ -157,20 +157,29 @@ class CafeDirectory extends HTMLElement {
         const pick = list => list.splice(Math.floor(Math.random() * list.length), 1)[0];
         const samples = this.area.samples || await Promise.all(Array.from({length:Math.min(3, areas.length)}, async () => {
           const rows = await read(...pick(areas));
-          return [pick(rows), pick(rows)].filter(Boolean);
+          const picks = [];
+          while (rows.length && picks.length < 2) {
+            const row = pick(rows);
+            if (!CM.catalog.closed(profile(row).r)) picks.push(row);
+          }
+          return picks;
         }));
         if (request.signal.aborted) return;
         this.area.samples = samples;
-        for (const row of samples.flat()) this.list.append(cafeCard(row));
+        for (const row of samples.flat()) if (!CM.catalog.closed(profile(row).r)) this.list.append(cafeCard(row));
         this.message.textContent = 'สุ่มจาก ' + format(total) + ' ร้าน · เลือกอำเภอเพื่อค้นหา';
         this.button.textContent = 'สุ่มร้านใหม่';
         this.button.hidden = false;
         this.button.onclick = () => { this.area.samples = null; this.selectDistrict(province, ''); };
         return;
       }
-      const rows = await read(region, region.districts[district]);
+      const rows = this.area.rows || await read(region, region.districts[district]);
       if (request.signal.aborted) return;
-      this.rows = rows;
+      this.area.rows = this.rows = rows;
+      this.search = rows.map(row => {
+        const {r} = profile(row);
+        return [r[2],r[5],r[6],r[9],types[r[9]]].join('\n').toLocaleLowerCase();
+      });
       this.q.disabled = false;
       this.filter();
     } catch {
@@ -179,7 +188,7 @@ class CafeDirectory extends HTMLElement {
   }
   filter() {
     const q = this.q.value.trim().toLocaleLowerCase();
-    this.matches = this.rows.filter(r => !q || [r[2],r[5],r[6],r[9],types[r[9]]].some(v => v?.toLocaleLowerCase().includes(q)));
+    this.matches = this.rows.filter((row,i) => !q || this.search[i].includes(q));
     this.shown = 0;
     this.list.replaceChildren();
     this.more();

@@ -41,10 +41,10 @@
     return brand && !r[12] ? {brand:brand[1],menuUrl:brand[2]} : {};
   }
 
-  function profile(row) {
+  function profile(row, local = S.get().dev.catalog) {
     const id = 'th-' + row[0];
     const key = row[40] || JSON.stringify([row[2],row[3],row[4],row[7],row[8],row[33]]);
-    const r = {...research(row), ...row, ...CM.content.catalog?.[key], ...S.get().dev.catalog?.[key]};
+    const r = {...research(row), ...row, ...CM.content.catalog?.[key], ...local?.[key]};
     if (r[30]) r[30] = r[30].replace(/(indoor|outdoor)_seating=(yes|no|only)/g, (_,zone,v) =>
       (v === 'no' ? 'ไม่มี' : v === 'only' ? 'เฉพาะ' : 'มี') + (zone === 'indoor' ? 'ที่นั่งในร้าน' : 'ที่นั่งกลางแจ้ง'));
     const [motif,...palette] = covers[+row[0] % covers.length];
@@ -52,7 +52,12 @@
     const area = [r[5],r[4],r[3]].filter(Boolean).join(' · ');
     return {id, key, name:r[2], area, palette, attr:{[motif]:1}, drinks, r, row};
   }
+  const closed = r => /ปิดกิจการ|ปิดถาวร/.test(r[34]);
+  // Only count evidence before a negation in the same phrase.
+  const positive = (text, pattern) => (text || '').split(/[,;·/\n]|แต่|และ/)
+    .some(part => pattern.test(part.split(/ไม่|ไร้|ห้าม|ปราศจาก/)[0]));
   function score(r) {
+    if (closed(r)) return null;
     const mood = S.get().mood;
     const weights = {};
     for (const w of [...(mood?.moods || []).map(id => D.MOOD_W[id]), mood?.boosts])
@@ -62,10 +67,10 @@
       why:'เทียบ Mood ที่เลือกกับ Café DNA ที่มีข้อมูล · ' + keys.map(k => D.DIM_TH[k]).join(' · ')};
     // Count documented matches only. A missing signal says nothing about quality.
     const signals = {
-      coffee: /^(coffee_shop|coffee_roastery|coffee)$|ร้านกาแฟ/.test(r[9]) || /โรงคั่วกาแฟ|กาแฟนม/.test(r[22]),
+      coffee: positive(r[9], /^(coffee_shop|coffee_roastery|coffee)$|ร้านกาแฟ/) || positive(r[22], /โรงคั่วกาแฟ|กาแฟนม/),
       focus: r[27] && /^(เหมาะ|มีพื้นที่)/.test(r[27]),
-      photo: r.spot, relax: /เงียบ|ร่มรื่น/.test(r[23]), cozy: /อบอุ่น/.test(r[23]),
-      social: /เพื่อน|กลุ่ม/.test(r[24]), alone: /คนเดียว/.test(r[24]), creative: /สร้างสรรค์/.test(r[24])
+      photo: positive(r.spot, /\S/), relax: positive(r[23], /เงียบ|ร่มรื่น/), cozy: positive(r[23], /อบอุ่น/),
+      social: positive(r[24], /เพื่อน|กลุ่ม/), alone: positive(r[24], /คนเดียว/), creative: positive(r[24], /สร้างสรรค์/)
     };
     const selected = mood?.moods || [];
     const hits = selected.filter(id => signals[id]);
@@ -76,6 +81,7 @@
       ' · มีข้อมูล ' + known + ' จาก 10 รายการ'};
   }
   function gauge(s,size) {
+    if (!s) return '';
     return '<div class="cat-gauge">' + CM.catalogUI.ring(s.pct,size) + '<small>' + s.label + '</small></div>';
   }
   function meta(r) {
@@ -111,7 +117,7 @@
       '<div class="badges"><span class="badge">' + text(r[34]) + '</span><span class="badge">' + I('clock',14) + text(r[13]) + '</span></div>' +
       (r[22] || r[23] ? '<p class="tagline">“' + text(r[22] || r[23]) + '”</p>' : '') +
       (CM.dev.isDev() ? '<a class="btn ghost" href="#/dev/catalog-' + r[0] + '">แก้ไขข้อมูลร้าน</a>' : '') +
-      section('sparkles','ทำไมถึงเหมาะกับวันนี้','<div class="card"><p>' + text(s.why) + '</p><p class="meta">เหมาะกับ · ' + text(r[24]) + '</p></div>') +
+      (s ? section('sparkles','ทำไมถึงเหมาะกับวันนี้','<div class="card"><p>' + text(s.why) + '</p><p class="meta">เหมาะกับ · ' + text(r[24]) + '</p></div>') : '') +
       list({pick:'First-time pick',owner:'Owner’s pick',live:'ข้อมูลจากร้าน',quest:'กิจกรรม',stamp:'บัตรสะสมแต้ม'}) +
       section('pin','การเดินทาง & ที่จอด',list({6:'ที่อยู่',travel:'การเดินทาง',28:'รถยนต์',moto:'มอเตอร์ไซค์'})) +
       section('clock','คนไปกี่โมงบ่อย',box(r.busy)) +
@@ -126,7 +132,7 @@
       section('info','ข้อมูลร้านและที่มา',list({5:'ตำบล / แขวง',9:'ประเภท',10:'กาแฟ',11:'ราคา',14:'วันหยุด',23:'บรรยากาศ',35:'หลักฐานสถานะ',36:'วันที่หลักฐาน'}) +
         '<details class="card"><summary>พิกัดและแหล่งข้อมูล</summary>' + list({7:'ละติจูด',8:'ลองจิจูด',32:'ตรวจข้อมูล',38:'ข้อมูลขัดแย้ง',39:'วันที่เปิดตามแหล่ง',40:'Overture GERS ID',41:'ผู้จัดทำ',42:'สัญญาอนุญาต',43:'แก้ไขล่าสุด'}) + '</details>' +
         '<div class="cat-links">' + links.join('') + '<a href="catalog/credits.txt" target="_blank" rel="noopener">เครดิตข้อมูล</a></div>') +
-      '<div class="spacer"></div></section>' + (r[7] && r[8] ? '<div class="cta-bar cta-2"><a class="btn ghost" href="#/map/' + r[0] + '">' +
+      '<div class="spacer"></div></section>' + (s && r[7] && r[8] ? '<div class="cta-bar cta-2"><a class="btn ghost" href="#/map/' + r[0] + '">' +
         I('map',18) + 'ดูบน Map</a><a class="btn primary" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=' +
         encodeURIComponent(r[7] + ',' + r[8]) + '">' + I('navigation',18) + 'นำทาง</a></div>' : '');
   }
@@ -137,27 +143,37 @@
     const numeric = {20:100000000,21:5,repeat:100,...Object.fromEntries(D.DIMS.map(d => [d,10]))};
     const groups = Object.entries(fields).map(([title,items],i) => '<details class="card"' + (i ? '' : ' open') + '><summary>' + title + '</summary>' +
       Object.entries(items).map(([k,label]) => {
+        const value = esc(c.r[k] ?? '');
+        if (['6','12','22','23','24','31'].includes(k) || /[\r\n]/.test(value))
+          return '<label class="cat-query">' + label + '<textarea name="' + k + '" maxlength="800" placeholder="' + missing + '">' + value + '</textarea></label>';
         const attrs = numeric[k] ? 'type="number" min="0" max="' + numeric[k] + '" step="' + (k === '21' ? 'any' : '1') + '"' :
           k === 'source' ? 'type="url" pattern="https?://.+"' : 'type="text"';
-        return '<label class="cat-query">' + label + '<input name="' + k + '" ' + attrs + ' value="' + esc(c.r[k] ?? '') + '" maxlength="800" placeholder="' + missing + '"></label>';
+        return '<label class="cat-query">' + label + '<input name="' + k + '" ' + attrs + ' value="' + value + '" maxlength="800" placeholder="' + missing + '"></label>';
       }).join('') + '</details>').join('');
     root.innerHTML = '<header class="hero-top compact">' + backBtn('#/dev/catalog') + '<h1 class="display sm">' + esc(c.name) + '</h1><p>' + esc(c.area) +
       '</p></header><form class="pad cat-editor"><p>เว้นว่างเมื่อยังไม่พบข้อมูล · บันทึกบนเครื่องนี้ก่อนส่งออก content.js</p>' + groups +
       '<p role="status"></p><button class="btn primary">บันทึกข้อมูลร้าน</button><a class="btn ghost" href="#/cafe/' + c.id + '">ดูหน้าร้าน</a></form>';
     const form = root.querySelector('form');
+    const published = profile(c.row, {}).r;
+    let initial = new FormData(form);
     form.addEventListener('invalid', e => { e.target.closest('details').open = true; }, true);
     form.onsubmit = e => {
       e.preventDefault();
       if (!CM.dev.isDev()) return;
-      const dev = S.get().dev, prev = dev.catalog || {}, changes = {...CM.content.catalog?.[c.key],...prev[c.key]};
-      for (const [k,raw] of new FormData(form)) {
+      const dev = S.get().dev, prev = dev.catalog || {}, changes = {...prev[c.key]};
+      const inputs = new FormData(form);
+      for (const [k,raw] of inputs) {
+        if (raw === initial.get(k)) continue;
         const value = raw.trim();
-        if (value !== String(c.r[k] ?? '')) changes[k] = value || null;
+        if (value === String(published[k] ?? '')) delete changes[k];
+        else changes[k] = value || null;
       }
-      dev.catalog = {...prev,[c.key]:changes};
+      dev.catalog = {...prev};
+      if (Object.keys(changes).length) dev.catalog[c.key] = changes;
+      else delete dev.catalog[c.key];
       const saved = S.save();
       if (!saved) dev.catalog = prev;
-      else Object.assign(c.r,changes);
+      else initial = inputs;
       form.querySelector('[role=status]').textContent = saved ? 'บันทึกแล้ว · ส่งออก content.js ที่หลังบ้านเพื่อเผยแพร่' : 'บันทึกไม่สำเร็จ กรุณาตรวจพื้นที่ว่าง';
     };
   }
@@ -171,5 +187,5 @@
     (S.get().catalogSaved ||= {})[id] = c.row;
     return c;
   }
-  CM.catalog = {types,profile,card,detail,editor,saved,remember};
+  CM.catalog = {types,profile,closed,card,detail,editor,saved,remember};
 })();

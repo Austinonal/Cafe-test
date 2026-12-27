@@ -532,8 +532,10 @@
     H['dv-del-samples'] = () => api.openSheet('<h2 id="sheetTitle">ลบร้านตัวอย่างทั้งหมด?</h2><p class="muted">ร้านตัวอย่างที่ยังไม่ได้แก้ไข ' + samplesLeft() + ' ร้านจะหายจากแอป (ร้านที่คุณเพิ่มเองหรือแก้ไขแล้วไม่ถูกลบ) ใช้ตอนจะเปิดแอปจริง ส่งออก content.js เพื่อให้มีผลทุกเครื่อง ย้อนกลับไม่ได้</p><button class="btn danger lg" data-act="dv-del-samples-do">ลบทั้งหมด</button><button class="btn text block" data-act="close-sheet">ยกเลิก</button>');
     H['dv-del-samples-do'] = () => {
       const st = S.get(), l = L();
-      D.CAFES.filter((c) => rawIds.has(c.id) && !isAdded(c.id)).map((c) => c.id).forEach((id) => { if (!l.removed.includes(id)) l.removed.push(id); D.removeCafe(id); delete l.owners[id]; delete l.proofs[id]; delete l.shops[id]; delete st.stamps[id]; });
-      st.favCafes = (st.favCafes || []).filter((x) => D.CAFE_BY_ID[x]); if (st.studio.cafeId && !D.CAFE_BY_ID[st.studio.cafeId]) st.studio.cafeId = null;
+      const removed = new Set(D.CAFES.filter((c) => rawIds.has(c.id) && !isAdded(c.id)).map((c) => c.id));
+      removed.forEach((id) => { if (!l.removed.includes(id)) l.removed.push(id); D.removeCafe(id); delete l.owners[id]; delete l.proofs[id]; delete l.shops[id]; delete st.stamps[id]; });
+      st.favCafes = (st.favCafes || []).filter((id) => !removed.has(id));
+      if (removed.has(st.studio.cafeId)) st.studio.cafeId = null;
       CM.studio.pubReset(); S.save(); api.closeSheet(true); api.render(true); toast('ลบร้านตัวอย่างแล้ว');
     };
     H['dv-del-do'] = (el) => {
@@ -712,7 +714,9 @@
 
     H['dv-export'] = () => {
       const a0 = devAuth(), l = L();
-      const out = { dev: a0 && a0.salt ? { salt: a0.salt, hash: a0.hash } : content.dev, cafes: allCafes(), catalog: {...content.catalog,...l.catalog}, announcements: allNews(), owners: Object.assign({}, content.owners, l.owners), shops: shops(), pay: l.pay || content.pay, signPub: l.signPub || content.signPub, revoked: Array.from(new Set(revokedIds())), removed: removedIds(), contact: contact(), products: products() };
+      const catalog = {...content.catalog};
+      for (const [key, edits] of Object.entries(l.catalog || {})) catalog[key] = {...catalog[key], ...edits};
+      const out = { dev: a0 && a0.salt ? { salt: a0.salt, hash: a0.hash } : content.dev, cafes: allCafes(), catalog, announcements: allNews(), owners: Object.assign({}, content.owners, l.owners), shops: shops(), pay: l.pay || content.pay, signPub: l.signPub || content.signPub, revoked: Array.from(new Set(revokedIds())), removed: removedIds(), contact: contact(), products: products() };
       Object.keys(out.owners).forEach((id) => { if (l.removed.includes(id)) delete out.owners[id]; });
       Object.keys(out.shops).forEach((id) => { if (l.removed.includes(id)) delete out.shops[id]; });
       download('content.js', '/* Café Mood — content published by the developer.\n   This file is generated: Profile → ผู้พัฒนา → ส่งออก content.js, then upload it over js/content.js.\n   Empty = only the sample cafés in data.js. */\nwindow.CM = window.CM || {};\nCM.content = ' + JSON.stringify(out, null, 2) + ';\n');
