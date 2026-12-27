@@ -1107,15 +1107,17 @@
     if (first) return;   // the boot render already used this context
     const n = parseRoute().name;
     if ($('#catPage') || sheetOpen || n === 'quiz' || n === 'welcome' || n === 'persona' || n === 'intro') return;
-    if (n === 'map' && map) {
-      $('[data-weather-chip]').outerHTML = weatherChip();
-      if (!$('#catalogArea')) drawMarkers(false);
-    } else if ($('cafe-directory')) {
-      const chip = $('[data-weather-chip]');
-      if (chip) chip.outerHTML = weatherChip();
-    } else render(true);
+    refreshWeatherView();
     CM.ux.say('อากาศเปลี่ยนเป็น ' + c.label + ' อัปเดตคำแนะนำแล้ว');
   });
+
+  function refreshWeatherView() {
+    if (map || $('cafe-directory')) {
+      const chip = $('[data-weather-chip]');
+      if (chip) chip.outerHTML = weatherChip();
+      if (map && !$('#catalogArea')) drawMarkers(false);
+    } else render(true);
+  }
 
   /* ---------- sheets ---------- */
   // v28: a sheet owns one history entry, so the phone's Back button closes the sheet instead of leaving the page.
@@ -1150,15 +1152,20 @@
       if (t && t.focus) t.focus({ preventScroll: true });
     }, 30);
   }
+  function dismissSheet() {
+    closeSheet();
+    if ($('#catalogArea')) refreshWeatherView();
+    else render(true);
+  }
   window.addEventListener('popstate', () => {
     if (ignorePop) { ignorePop = false; return; }
-    if (sheetOpen) { sheetEntry = false; closeSheet(); render(true); return; }   // Back = close the sheet
+    if (sheetOpen) { sheetEntry = false; dismissSheet(); return; }   // Back = close the sheet
     if (history.state && history.state.cmSheet) history.back();   // stepped onto a leftover sheet entry: skip it
   });
 
   document.addEventListener('keydown', (e) => {
     if (!sheetOpen) return;
-    if (e.key === 'Escape') { closeSheet(); render(true); return; }
+    if (e.key === 'Escape') { dismissSheet(); return; }
     if (e.key === 'Tab') {
       const f = $$('button, a[href], input, [tabindex="0"]', $('.sheet', sheetRoot)).filter((x) => !x.disabled);
       if (!f.length) return;
@@ -1404,7 +1411,7 @@
       toast(ok ? 'ใช้ตำแหน่งของคุณแล้ว' : 'ไม่สามารถใช้ตำแหน่งได้ — ใช้พื้นที่ตัวอย่างต่อ');
       render(true);
     },
-    'close-sheet': () => { closeSheet(); render(true); },
+    'close-sheet': dismissSheet,
 
     'reveal-secret': (el) => {
       const c = D.CAFE_BY_ID[el.dataset.id];

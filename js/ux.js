@@ -73,7 +73,10 @@
   const offline = () => sim.offline || navigator.onLine === false;
   let net;
   function netBanner() {
-    net = net || document.body.appendChild(Object.assign(document.createElement('div'), { className: 'net-banner', id: 'netBanner' }));
+    if (!net) {
+      net = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'net-banner', id: 'netBanner' }));
+      new ResizeObserver(() => document.documentElement.style.setProperty('--net-height', net.offsetHeight + 'px')).observe(net);
+    }
     net.setAttribute('role', 'status');
     if (offline()) { net.innerHTML = '<span>ออฟไลน์อยู่ — ร้านที่โหลดไว้ยังดูได้ อากาศใช้ค่าล่าสุด</span><button type="button" class="btn text sm" data-act="net-retry">ลองใหม่</button>'; net.classList.add('show'); }
     else net.classList.remove('show');
